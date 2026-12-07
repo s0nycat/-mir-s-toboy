@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Мир с тобой</title>
+  <style>
+    :root {
+      --bg-1: #160c18;
+      --bg-2: #2b1329;
+      --glass: rgba(34, 18, 34, 0.78);
+      --glass-strong: rgba(42, 22, 42, 0.92);
+      --border: rgba(255, 192, 220, 0.18);
+      --text: #fff2f8;
+      --muted: #d3b6c6;
+      --pink: #ff85b3;
+      --pink-soft: rgba(255, 133, 179, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 0%, var(--bg-2) 0%, var(--bg-1) 72%);
+      color: var(--text);
+      overflow-x: hidden;
+      position: relative;
+      padding: 74px 16px 48px;
+    }
+
+    /* Уведомления как входящее сообщение на телефон */
+    .phone-toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-130%);
+      width: min(92vw, 410px);
+      background: rgba(38, 22, 39, 0.74);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 196, 224, 0.28);
+      border-radius: 20px;
+      padding: 11px 15px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      z-index: 1000;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .phone-toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ff7eb3, #b5487b);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .toast-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .toast-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .toast-msg {
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    /* Слой пузырей в форме сердца */
+    #bubbles-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 30;
+    }
+
+    .heart-bubble-wrap {
+      position: absolute;
+      bottom: -60px;
+      width: 44px;
+      height: 44px;
+      pointer-events: auto;
+      cursor: pointer;
+      animation: floatHeart linear forwards;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+
+    .heart-bubble-wrap.popped {
+      transform: scale(1.45) !important;
+      opacity: 0 !important;
+    }
+
+    .heart-bubble-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 4px 12px rgba(255, 120, 175, 0.38));
+    }
+
+    @keyframes floatHeart {
+      0% {
+        transform: translateY(0) scale(0.85) rotate(-4deg);
+        opacity: 0;
+      }
+      12% {
+        opacity: 0.95;
+      }
+      50% {
+        transform: translateY(-54vh) scale(1) rotate(5deg);
+      }
+      100% {
+        transform: translateY(-112vh) scale(1.06) rotate(-4deg);
+        opacity: 0;
+      }
+    }
+
+    /* Конфетти-сердечки */
+    #confetti-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 900;
+    }
+
+    .confetti-heart {
+      position: fixed;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      animation: confettiFly 1.5s cubic-bezier(0.16, 0.84, 0.34, 1) forwards;
+    }
+
+    @keyframes confettiFly {
+      0% {
+        transform: translate(0, 0) scale(0.4) rotate(0deg);
+        opacity: 1;
+      }
+      75% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--tx), var(--ty)) scale(1.1) rotate(var(--rot));
+        opacity: 0;
+      }
+    }
+
+    /* Стартовый экран с паролем */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 20%, #341632 0%, #140a16 75%);
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    .lock-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .lock-card {
+      width: min(92vw, 390px);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 28px 22px;
+      text-align: center;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .lock-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .lock-sub {
+      font-size: 14.5px;
+      color: var(--muted);
+      margin-bottom: 20px;
+      line-height: 1.45;
+    }
+
+    .lock-input {
+      width: 100%;
+      background: rgba(15, 8, 17, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 16px;
+      color: var(--text);
+      font-size: 15px;
+      text-align: center;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .lock-input:focus {
+      border-color: var(--pink);
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: 1px solid rgba(255, 170, 206, 0.45);
+      background: linear-gradient(135deg, #9d426c, #692948);
+      color: var(--text);
+      padding: 13px 18px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* Основной контейнер */
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 22px 18px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      font-size: 19px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      font-size: 13.5px;
+      color: var(--pink);
+      font-weight: 600;
+    }
+
+    .progress-track {
+      margin-top: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d85b92, #ff9ec6);
+      transition: width 0.35s ease;
+    }
+
+    /* Вкладки */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 8px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #8b3960, #5b233e);
+      border-color: rgba(255, 175, 210, 0.5);
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    /* Игра 1: Котик и вопрос */
+    .cat-stage {
+      margin-top: 14px;
+      background: rgba(17, 9, 19, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px 14px;
+      text-align: center;
+      position: relative;
+      min-height: 255px;
+      overflow: hidden;
+    }
+
+    .cute-cat {
+      width: 118px;
+      height: 112px;
+      margin: 0 auto 10px;
+      transform-origin: 50% 90%;
+      animation: catBob 2.4s ease-in-out infinite;
+    }
+
+    @keyframes catBob {
+      0%, 100% { transform: rotate(-4deg) translateY(0); }
+      50% { transform: rotate(4deg) translateY(-3px); }
+    }
+
+    .cat-question {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .cat-buttons {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      min-height: 48px;
+      position: relative;
+    }
+
+    .btn-yes {
+      background: linear-gradient(135deg, #ff77ad, #c4457b);
+      border: none;
+      color: #fff;
+      padding: 12px 28px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(255, 119, 173, 0.35);
+      transition: transform 0.2s ease;
+      z-index: 2;
+    }
+
+    .btn-no {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: left 0.22s ease, top 0.22s ease;
+      z-index: 3;
+    }
+
+    /* Игра 2: Ловля пузырей */
+    .bubble-counter {
+      margin-top: 14px;
+      background: rgba(17, 9, 19, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+    }
+
+    .bubble-counter strong {
+      font-size: 20px;
+      color: var(--pink);
+    }
+
+    /* Финал: Пин-пад и конверт с листочком */
+    .pin-box {
+      margin-top: 14px;
+      background: rgba(17, 9, 19, 0.68);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px 14px;
+      text-align: center;
+    }
+
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      margin: 14px 0 18px;
+    }
+
+    .pin-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 175, 210, 0.55);
+      background: transparent;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+
+    .pin-dot.filled {
+      background: var(--pink);
+      border-color: var(--pink);
+      transform: scale(1.15);
+    }
+
+    .pin-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      justify-content: center;
+      gap: 11px;
+    }
+
+    .pin-key {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .pin-key:active {
+      background: var(--pink-soft);
+      transform: scale(0.93);
+    }
+
+    .pin-key.empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Конверт без треугольников и склеек */
+    .letter-stage {
+      display: none;
+      margin-top: 16px;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .letter-stage.visible {
+      display: flex;
+    }
+
+    .envelope-card {
+      width: 100%;
+      max-width: 340px;
+      background: linear-gradient(160deg, #ffe6f0 0%, #f8c6dc 100%);
+      color: #4a1c33;
+      border-radius: 22px;
+      padding: 26px 20px;
+      text-align: center;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      transition: transform 0.25s ease;
+    }
+
+    .envelope-card:active {
+      transform: scale(0.98);
+    }
+
+    .envelope-seal {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: #d94a84;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 6px 16px rgba(217, 74, 132, 0.4);
+    }
+
+    .envelope-label {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .envelope-sub {
+      font-size: 13px;
+      opacity: 0.8;
+    }
+
+    /* Листочек с текстом поздравления внутри */
+    .paper-sheet {
+      display: none;
+      width: 100%;
+      margin-top: 14px;
+      background: #fff9fc;
+      color: #361626;
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      border: 1px solid #f4d2e2;
+      animation: sheetSlide 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .paper-sheet.open {
+      display: block;
+    }
+
+    @keyframes sheetSlide {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .paper-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #9e2f63;
+      margin-bottom: 12px;
+    }
+
+    .paper-text {
+      font-size: 15px;
+      line-height: 1.65;
+      white-space: pre-line;
+    }
+
+    .paper-sign {
+      margin-top: 16px;
+      text-align: right;
+      font-weight: 700;
+      color: #9e2f63;
+      font-size: 14.5px;
+    }
+  </style>
+    </head>
+    <body>
+  <!-- Уведомление как сообщение на телефон -->
+  <div class="phone-toast" id="phone-toast">
+    <div class="toast-avatar">💌</div>
+    <div class="toast-body">
+      <div class="toast-top">
+        <span>Сообщение для тебя</span>
+        <span>сейчас</span>
+      </div>
+      <div class="toast-msg" id="toast-msg"></div>
+    </div>
+  </div>
+
+  <!-- Слои для пузырей-сердечек и конфетти -->
+  <div id="bubbles-layer"></div>
+  <div id="confetti-layer"></div>
+
+  <!-- Стартовый экран с паролем -->
+  <div class="lock-screen" id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-title">Секретный вход</div>
+      <p class="lock-sub">Что говорит котик?</p>
+      <input class="lock-input" id="cat-pass-input" type="text" placeholder="Напиши ответ..." autocomplete="off" />
+      <button class="btn-primary" id="cat-pass-btn">Войти</button>
+    </div>
+  </div>
+
+  <!-- Основной интерфейс -->
+  <div class="app">
+    <div class="card">
+      <h1>Мир с тобой</h1>
+      <p class="subtitle">Проходи мини-игры и лопай пузыри-сердечки, чтобы дойти до 100% и открыть письмо.</p>
+      <div class="progress-row">
+        <span>Прогресс до письма</span>
+        <span id="progress-text">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="cat">Котик</button>
+      <button class="tab-btn" data-tab="bubbles">Сердечки</button>
+      <button class="tab-btn" data-tab="letter">Письмо</button>
+    </div>
+
+    <!-- Вкладка 1: Милый котик и убегающая кнопка -->
+    <div class="card panel active" id="panel-cat">
+      <h2>Маленький вопрос</h2>
+      <p class="subtitle">Попробуй нажать «Нет», если получится.</p>
+      <div class="cat-stage" id="cat-stage">
+        <svg class="cute-cat" viewBox="0 0 140 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M28 54L20 18L52 38Z" fill="#ffd9e8"/>
+          <path d="M112 54L120 18L88 38Z" fill="#ffd9e8"/>
+          <path d="M31 49L25 25L47 39Z" fill="#ff9ec4"/>
+          <path d="M109 49L115 25L93 39Z" fill="#ff9ec4"/>
+          <ellipse cx="70" cy="74" rx="48" ry="42" fill="#fff2f7"/>
+          <ellipse cx="52" cy="70" rx="6" ry="7.5" fill="#3a1c2b"/>
+          <ellipse cx="88" cy="70" rx="6" ry="7.5" fill="#3a1c2b"/>
+          <circle cx="50" cy="67" r="2.2" fill="#ffffff"/>
+          <circle cx="86" cy="67" r="2.2" fill="#ffffff"/>
+          <ellipse cx="38" cy="81" rx="7" ry="4" fill="#ff9ec4" fill-opacity="0.55"/>
+          <ellipse cx="102" cy="81" rx="7" ry="4" fill="#ff9ec4" fill-opacity="0.55"/>
+          <path d="M66 79C66 77.5 74 77.5 74 79C74 81.5 70 84 70 84C70 84 66 81.5 66 79Z" fill="#ff74a8"/>
+          <path d="M61 87C64 91 68 90 70 86C72 90 76 91 79 87" stroke="#3a1c2b" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <div class="cat-question" id="cat-question">Любишь меня?</div>
+        <div class="cat-buttons" id="cat-buttons">
+          <button class="btn-yes" id="btn-yes">Да</button>
+          <button class="btn-no" id="btn-no">Нет</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Вкладка 2: Ловля пузырей в форме сердца -->
+    <div class="card panel" id="panel-bubbles">
+      <h2>Лови пузыри-сердечки</h2>
+      <p class="subtitle">Нажимай на летающие сердечки по всему экрану — каждое лопнувшее приближает финал.</p>
+      <div class="bubble-counter">
+        <span>Лопнуто сердечек:</span>
+        <strong id="popped-count">0</strong>
+      </div>
+    </div>
+
+    <!-- Вкладка 3: Цифровой код, конверт и листочек -->
+    <div class="card panel" id="panel-letter">
+      <h2>Секретное письмо</h2>
+      <p class="subtitle" id="letter-status">Дойди до 100% прогресса, чтобы открыть доступ к цифровому коду.</p>
+
+      <div class="pin-box" id="pin-box" style="display: none;">
+        <div style="font-size: 15px; font-weight: 600;">Дата нашего знакомства</div>
+        <div class="pin-dots" id="pin-dots">
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+        </div>
+        <div class="pin-pad" id="pin-pad">
+          <button class="pin-key" data-num="1">1</button>
+          <button class="pin-key" data-num="2">2</button>
+          <button class="pin-key" data-num="3">3</button>
+          <button class="pin-key" data-num="4">4</button>
+          <button class="pin-key" data-num="5">5</button>
+          <button class="pin-key" data-num="6">6</button>
+          <button class="pin-key" data-num="7">7</button>
+          <button class="pin-key" data-num="8">8</button>
+          <button class="pin-key" data-num="9">9</button>
+          <button class="pin-key empty"></button>
+          <button class="pin-key" data-num="0">0</button>
+          <button class="pin-key" id="pin-del">⌫</button>
+        </div>
+      </div>
+
+      <div class="letter-stage" id="letter-stage">
+        <div class="envelope-card" id="envelope-card">
+          <div class="envelope-seal">❤</div>
+          <div class="envelope-label">Письмо для тебя</div>
+          <div class="envelope-sub">Нажми, чтобы открыть листочек внутри</div>
+        </div>
+
+        <div class="paper-sheet" id="paper-sheet">
+          <div class="paper-title">Моему самому дорогому человеку</div>
+          <div class="paper-text">Спасибо за каждый наш разговор, за твоё тепло и за то, что рядом с тобой всё становится спокойнее и светлее.
+
+Даже когда нас разделяют километры, я чувствую тебя рядом в каждой мелочи. Этот маленький мир создан только для тебя — чтобы ты всегда помнил, как сильно я тебя люблю.</div>
+          <div class="paper-sign">С любовью, навсегда твой котик</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const START_PASSWORD = "мяу";
+    const FINAL_PIN = "20042026";
+    const ALLOWED_EMOJIS = ["💕", "❤️", "🥰", "💓", "💜", "💖", "💘", "💋", "🔥", "♥️"];
+
+    let progress = 0;
+    let poppedTotal = 0;
+    let catAnswered = false;
+    let enteredPin = "";
+    let toastTimeout = null;
+
+    const phoneToast = document.getElementById("phone-toast");
+    const toastMsg = document.getElementById("toast-msg");
+    const progressText = document.getElementById("progress-text");
+    const progressFill = document.getElementById("progress-fill");
+    const bubblesLayer = document.getElementById("bubbles-layer");
+    const confettiLayer = document.getElementById("confetti-layer");
+
+    function randomEmoji() {
+      return ALLOWED_EMOJIS[Math.floor(Math.random() * ALLOWED_EMOJIS.length)];
+    }
+
+    function sendPhoneMessage(text) {
+      toastMsg.textContent = text + " " + randomEmoji();
+      phoneToast.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        phoneToast.classList.remove("show");
+      }, 2700);
+    }
+
+    function updateProgress(add) {
+      progress = Math.min(100, progress + add);
+      progressText.textContent = progress + "%";
+      progressFill.style.width = progress + "%";
+
+      if (progress >= 100) {
+        const pinBox = document.getElementById("pin-box");
+        const letterStatus = document.getElementById("letter-status");
+        if (pinBox.style.display === "none") {
+          pinBox.style.display = "block";
+          letterStatus.textContent = "100%! Введи цифровой код, чтобы открыть письмо:";
+          sendPhoneMessage("Ура, шкала заполнена! Загляни во вкладку «Письмо»");
+        }
+      }
+    }
+
+    /* Стартовый пароль ("мяу") */
+    const lockScreen = document.getElementById("lock-screen");
+    const catPassInput = document.getElementById("cat-pass-input");
+    const catPassBtn = document.getElementById("cat-pass-btn");
+
+    function checkStartPassword() {
+      const value = catPassInput.value.trim().toLowerCase();
+      if (value === START_PASSWORD) {
+        lockScreen.classList.add("hidden");
+        spawnHeartBubbles(6);
+        sendPhoneMessage("Умничка! Добро пожаловать в наш мир");
+      } else {
+        sendPhoneMessage("Подсказка: котик говорит «мяу»");
+      }
+    }
+
+    catPassBtn.addEventListener("click", checkStartPassword);
+    catPassInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") checkStartPassword();
+    });
+
+    /* Переключение вкладок */
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        const panel = document.getElementById("panel-" + btn.dataset.tab);
+        if (panel) panel.classList.add("active");
+      });
+    });
+
+    /* Игра с котиком и убегающей кнопкой "Нет" */
+    const catStage = document.getElementById("cat-stage");
+    const btnYes = document.getElementById("btn-yes");
+    const btnNo = document.getElementById("btn-no");
+    const catQuestion = document.getElementById("cat-question");
+
+    function moveNoButton() {
+      const stageRect = catStage.getBoundingClientRect();
+      const maxX = Math.max(16, stageRect.width - btnNo.offsetWidth - 16);
+      const maxY = Math.max(16, stageRect.height - btnNo.offsetHeight - 16);
+      const randX = Math.floor(12 + Math.random() * (maxX - 12));
+      const randY = Math.floor(12 + Math.random() * (maxY - 12));
+      btnNo.style.position = "absolute";
+      btnNo.style.left = randX + "px";
+      btnNo.style.top = randY + "px";
+      sendPhoneMessage("Эй, кнопка «Нет» не работает, жми «Да»");
+    }
+
+    btnNo.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      moveNoButton();
+    });
+
+    btnNo.addEventListener("mouseenter", moveNoButton);
+
+    btnYes.addEventListener("click", () => {
+      btnNo.style.display = "none";
+      catQuestion.textContent = "Я тебя тоже очень сильно люблю!";
+      if (!catAnswered) {
+        catAnswered = true;
+        updateProgress(45);
+        spawnHeartBubbles(8);
+        sendPhoneMessage("Котик счастлив! +45% к открытию письма");
+      } else {
+        spawnHeartBubbles(5);
+        sendPhoneMessage("Самый правильный ответ на свете");
+      }
+    });
+
+    /* Пузыри строго в форме сердца (без сердца внутри) */
+    function createHeartBubble() {
+      const wrap = document.createElement("div");
+      wrap.className = "heart-bubble-wrap";
+      const left = 6 + Math.random() * 84;
+      const duration = 6.2 + Math.random() * 3.8;
+      const gradId = "hg_" + Math.random().toString(36).slice(2, 8);
+
+      wrap.style.left = left + "vw";
+      wrap.style.animationDuration = duration + "s";
+      wrap.innerHTML = `
+        <svg viewBox="0 0 64 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${gradId}" cx="32%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+              <stop offset="45%" stop-color="#ff9ac4" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#e84c8a" stop-opacity="0.32"/>
+            </radialGradient>
+          </defs>
+          <path d="M32 55C32 55 6 38.5 6 19.5C6 11.2 12.6 5 20.5 5C25.6 5 30.1 7.6 32 11.6C33.9 7.6 38.4 5 43.5 5C51.4 5 58 11.2 58 19.5C58 38.5 32 55 32 55Z"
+                fill="url(#${gradId})" stroke="rgba(255,215,233,0.75)" stroke-width="2"/>
+          <ellipse cx="20" cy="17" rx="5.5" ry="3" transform="rotate(-28 20 17)" fill="rgba(255,255,255,0.68)"/>
+        </svg>
+      `;
+
+      wrap.addEventListener("pointerdown", () => {
+        if (wrap.classList.contains("popped")) return;
+        wrap.classList.add("popped");
+        poppedTotal += 1;
+        document.getElementById("popped-count").textContent = poppedTotal;
+        updateProgress(8);
+        sendPhoneMessage("Лопнуто сердечко! +8% к прогрессу");
+        setTimeout(() => wrap.remove(), 200);
+      });
+
+      bubblesLayer.appendChild(wrap);
+      setTimeout(() => {
+        if (wrap.parentNode) wrap.remove();
+      }, duration * 1000 + 250);
+    }
+
+    function spawnHeartBubbles(count) {
+      for (let i = 0; i < count; i++) {
+        setTimeout(() => createHeartBubble(), i * 280);
+      }
+    }
+
+    setInterval(() => {
+      if (!lockScreen.classList.contains("hidden")) {
+        createHeartBubble();
+      }
+    }, 1800);
+
+    /* Цифровой пин-пад в конце */
+    const pinDots = document.querySelectorAll("#pin-dots .pin-dot");
+    const letterStage = document.getElementById("letter-stage");
+    const pinBox = document.getElementById("pin-box");
+
+    function renderPinDots() {
+      pinDots.forEach((dot, idx) => {
+        dot.classList.toggle("filled", idx < enteredPin.length);
+      });
+    }
+
+    document.querySelectorAll(".pin-key[data-num]").forEach((key) => {
+      key.addEventListener("click", () => {
+        if (enteredPin.length >= FINAL_PIN.length) return;
+        enteredPin += key.dataset.num;
+        renderPinDots();
+
+        if (enteredPin.length === FINAL_PIN.length) {
+          if (enteredPin === FINAL_PIN) {
+            pinBox.style.display = "none";
+            letterStage.classList.add("visible");
+            document.getElementById("letter-status").textContent = "Код верный! Нажми на письмо ниже:";
+            sendPhoneMessage("Код подошёл! Открывай своё письмо");
+          } else {
+            sendPhoneMessage("Неверный код, подсказка: дата знакомства (20042026)");
+            setTimeout(() => {
+              enteredPin = "";
+              renderPinDots();
+            }, 350);
+          }
+        }
+      });
+    });
+
+    document.getElementById("pin-del").addEventListener("click", () => {
+      enteredPin = enteredPin.slice(0, -1);
+      renderPinDots();
+    });
+
+    /* Конфетти-сердечки при открытии письма */
+    function burstHeartConfetti(originX, originY) {
+      for (let i = 0; i < 34; i++) {
+        const item = document.createElement("div");
+        item.className = "confetti-heart";
+        const angle = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.35;
+        const dist = 80 + Math.random() * 190;
+        const tx = Math.cos(angle) * dist + "px";
+        const ty = Math.sin(angle) * dist - 40 + "px";
+        const rot = Math.floor(-180 + Math.random() * 360) + "deg";
+        const colors = ["#ff6fa8", "#ff9ec6", "#ff477e", "#ffc2d9", "#d94a84"];
+        const color = colors[i % colors.length];
+
+        item.style.left = originX + "px";
+        item.style.top = originY + "px";
+        item.style.setProperty("--tx", tx);
+        item.style.setProperty("--ty", ty);
+        item.style.setProperty("--rot", rot);
+        item.innerHTML = `<svg viewBox="0 0 24 22" fill="${color}"><path d="M12 21C12 21 1 13.8 1 6.8C1 3.5 3.6 1 6.8 1C8.9 1 10.8 2.1 12 3.8C13.2 2.1 15.1 1 17.2 1C20.4 1 23 3.5 23 6.8C23 13.8 12 21 12 21Z"/></svg>`;
+
+        confettiLayer.appendChild(item);
+        setTimeout(() => item.remove(), 1550);
+      }
+    }
+
+    const envelopeCard = document.getElementById("envelope-card");
+    const paperSheet = document.getElementById("paper-sheet");
+
+    envelopeCard.addEventListener("click", () => {
+      const rect = envelopeCard.getBoundingClientRect();
+      burstHeartConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      paperSheet.classList.add("open");
+      sendPhoneMessage("Письмо открыто! С любовью");
+    });
+  </script>
+</body>
+</html>
